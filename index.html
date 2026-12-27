@@ -46,8 +46,10 @@
 
       <ul id="task-list" class="task-list" aria-label="Sentient tasks"></ul>
 
+      <p id="empty" class="empty" hidden>All quiet. Add a task when you feel ready.</p>
       <div class="board-actions">
-        <button id="undo" class="quiet" type="button" hidden>UNDO</button>
+        <button id="undo" class="quiet" type="button" aria-keyshortcuts="Control+Z Meta+Z" hidden>UNDO</button>
+        <button id="redo" class="quiet" type="button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" hidden>REDO</button>
         <button id="pep-talk" class="quiet" type="button">GIVE LIST A PEP TALK</button>
         <button id="clear-done" class="quiet" type="button">RELEASE COMPLETED TASKS</button>
       </div>
@@ -62,10 +64,38 @@
     </section>
 
     <footer>
-      <span>LOCAL-ONLY PRETEND INTELLIGENCE</span>
+      <span>LOCAL ONLY · RELOADING CLEARS YOUR LIST</span>
       <button id="reset" type="button">RESTORE SAMPLE CHAOS</button>
     </footer>
   </main>
+  <dialog id="editor" aria-labelledby="edit-heading">
+    <form id="edit-form">
+      <p class="mini-label">A SMALL CHANGE OF PLANS</p>
+      <h2 id="edit-heading">Edit task</h2>
+      <div class="field">
+        <label for="edit-title">Task</label>
+        <input id="edit-title" maxlength="80" autocomplete="off" required autofocus>
+      </div>
+      <div class="edit-fields">
+        <div class="field">
+          <label for="edit-energy">Energy</label>
+          <select id="edit-energy">
+            <option value="crumb">one crumb</option>
+            <option value="normal">socially acceptable</option>
+            <option value="turbo">forbidden turbo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-position">Position</label>
+          <input id="edit-position" type="number" inputmode="numeric" min="1" step="1" required>
+        </div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" id="cancel-edit" class="quiet">CANCEL</button>
+        <button type="submit" id="save-edit" class="add">SAVE CHANGES</button>
+      </div>
+    </form>
+  </dialog>
   <script src="core.js"></script>
   <script src="app.js"></script>
 </body>

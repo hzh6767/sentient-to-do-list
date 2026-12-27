@@ -4,7 +4,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot } = require(
+const {
+  stableSeed, pick, openCount, moodFor, headlineLabel, snapshot, createHistory, replaceTask, sameList
+} = require(
   path.join(__dirname, "..", "core.js")
 );
 
@@ -107,4 +109,80 @@ test("a saved undo state preserves order, completion, and the next id after edit
   assert.equal(before.tasks[1].energy, 'crumb');
   assert.equal(before.nextId, 8);
   assert.deepEqual(snapshot([], 1), { tasks: [], nextId: 1 });
+});
+
+
+test("resetting an unchanged sample list is a no-op regardless of task ids", () => {
+  const samples = [{ title: "tea", energy: "crumb", done: false }];
+  const visible = [{ ...samples[0], id: 27, completion: "done" }];
+  assert.equal(sameList(visible, samples), true);
+  for (const change of [{ title: "Tea" }, { energy: "normal" }, { done: true }]) {
+    assert.equal(sameList([{ ...visible[0], ...change }], samples), false);
+  }
+  assert.equal(sameList([], samples), false);
+});
+
+test("edit and move target ids even for repeated titles", () => {
+  const list = [1, 2, 3, 4].map(id => ({ id, title: "tea", done: id === 2 }));
+  const edited = replaceTask(list, { ...list[1], title: "coffee" }, 4);
+  assert.deepEqual(edited.map(t => t.id), [1, 3, 4, 2]);
+  assert.equal(edited[3].title, "coffee");
+  assert.equal(edited[3].done, true);
+  assert.deepEqual(list.map(t => t.id), [1, 2, 3, 4]);
+  assert.equal(list[1].title, "tea");
+  const moved = replaceTask(edited, edited[3], 1);
+  assert.deepEqual(moved.map(t => t.id), [2, 1, 3, 4]);
+  for (const p of [0, -1, 2.5, NaN, 5]) {
+    assert.throws(() => replaceTask(list, list[0], p), RangeError);
+  }
+  assert.throws(() => replaceTask(list, { id: 8 }, 2), /no longer exists/);
+});
+
+test("history preserves identity, order and which task to focus across reset", () => {
+  const history = createHistory();
+  const mine = [{ id: 8, title: "tea", done: true }];
+  const sample = [{ id: 1, title: "test", done: false }];
+  history.remember("RESET", mine, 9, 8);
+  mine[0].title = "later edit";
+  const before = history.undo(sample, 2);
+  assert.equal(before.tasks[0].title, "tea");
+  assert.equal(before.nextId, 9);
+  assert.equal(before.focusId, 8);
+  assert.equal(history.redoLabel, "RESET");
+  sample.splice(0);
+  const after = history.redo(before.tasks, before.nextId);
+  assert.equal(after.tasks[0].title, "test");
+  assert.equal(after.nextId, 2);
+  assert.equal(history.undoLabel, "RESET");
+  assert.equal(history.redoLabel, undefined);
+});
+
+test("a real new change after undo clears only the abandoned branch", () => {
+  const history = createHistory();
+  history.remember("ADDITION", [], 1, 1);
+  history.remember("COMPLETION", [{ id: 1, done: false }], 2, 1);
+  const open = history.undo([{ id: 1, done: true }], 2);
+  assert.equal(open.tasks[0].done, false);
+  history.remember("DISMISSAL", open.tasks, 2, 1);
+  assert.equal(history.redo([], 2), null);
+  const old = history.undo([], 2);
+  assert.deepEqual(old.tasks, [{ id: 1, done: false }]);
+  assert.deepEqual(history.undo(old.tasks, old.nextId).tasks, []);
+});
+
+test("the newest 30 changes survive a long editing session in both directions", () => {
+  const history = createHistory();
+  assert.throws(() => createHistory(0), RangeError);
+  for (let i = 0; i < 1000; i++) history.remember("EDIT", [{ id: 1, title: String(i) }], 2, 1);
+  let state = { tasks: [{ id: 1, title: "1000" }], nextId: 2 };
+  for (let i = 999; i >= 970; i--) {
+    state = history.undo(state.tasks, state.nextId);
+    assert.equal(state.tasks[0].title, String(i));
+  }
+  assert.equal(history.undo(state.tasks, state.nextId), null);
+  for (let i = 971; i <= 1000; i++) {
+    state = history.redo(state.tasks, state.nextId);
+    assert.equal(state.tasks[0].title, String(i));
+  }
+  assert.equal(history.redo(state.tasks, state.nextId), null);
 });

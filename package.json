@@ -4,6 +4,6 @@
   "private": true,
   "description": "Offline to-do list with a tiny pretend personality engine.",
   "scripts": {
-    "test": "node --test tests/app.test.js"
+    "test": "node --test tests/app.test.js && node tests/browser.test.js"
   }
 }

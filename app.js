@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot } = globalThis.SentientCore;
+  const {
+    stableSeed, pick, openCount, moodFor, headlineLabel, sameList, replaceTask, createHistory
+  } = globalThis.SentientCore;
 
   const samples = [
     { title: "Reply to the message from Tuesday", energy: "normal", done: false },
@@ -52,28 +54,94 @@
   let nextId = 1;
   const rows = new Map();
   const undo = document.querySelector("#undo");
-  let previous = null;
+  const redo = document.querySelector("#redo");
+  const history = createHistory();
+  const editor = document.querySelector("#editor");
+  const editTitle = document.querySelector("#edit-title");
+  const editEnergy = document.querySelector("#edit-energy");
+  const editPosition = document.querySelector("#edit-position");
+  let editing = null;
 
   function remember(label, focusId) {
-    previous = { ...snapshot(tasks, nextId), focusId };
-    undo.textContent = `UNDO ${label}`;
-    undo.hidden = false;
+    history.remember(label, tasks, nextId, focusId);
   }
 
-  function forgetUndo() {
-    previous = null;
-    undo.hidden = true;
+  function showHistory() {
+    undo.hidden = !history.undoLabel;
+    redo.hidden = !history.redoLabel;
+    undo.textContent = history.undoLabel ? "UNDO " + history.undoLabel : "UNDO";
+    redo.textContent = history.redoLabel ? "REDO " + history.redoLabel : "REDO";
   }
 
-  undo.addEventListener("click", () => {
-    if (!previous) return;
-    const { focusId } = previous;
-    tasks = previous.tasks;
-    nextId = previous.nextId;
-    forgetUndo();
+  function travel(direction) {
+    if (editor.open) return;
+    const entry = history[direction](tasks, nextId);
+    if (!entry) return;
+    tasks = entry.tasks;
+    nextId = entry.nextId;
     render();
-    speak("Order restored. We agree never to speak of this again.");
-    (rows.get(focusId)?.toggle || input).focus();
+    speak(direction === "undo" ? "Order restored. Our little secret." : "On second thought, yes.");
+    const fallback = direction === "undo" ? redo : undo;
+    (rows.get(entry.focusId)?.toggle || fallback).focus();
+  }
+
+  undo.addEventListener("click", () => travel("undo"));
+  redo.addEventListener("click", () => travel("redo"));
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || editor.open) return;
+    if (!(event.ctrlKey || event.metaKey) || event.repeat) return;
+    if (event.target.isContentEditable || event.target.closest?.("input, textarea, select")) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && !(event.ctrlKey && key === "y")) return;
+    const direction = key === "y" || event.shiftKey ? "redo" : "undo";
+    if (direction === "undo" ? undo.hidden : redo.hidden) return;
+    event.preventDefault();
+    travel(direction);
+  });
+
+  function startEdit(id) {
+    const task = findTask(id);
+    if (!task || editor.open) return;
+    editing = id;
+    editTitle.value = task.title;
+    editEnergy.value = task.energy;
+    editPosition.max = String(tasks.length);
+    editPosition.value = String(tasks.indexOf(task) + 1);
+    editor.showModal();
+    editTitle.select();
+  }
+
+  function closeEdit() {
+    editor.close();
+    rows.get(editing)?.edit.focus();
+    editing = null;
+  }
+
+  editor.addEventListener("cancel", () => { editing = null; });
+  document.querySelector("#cancel-edit").addEventListener("click", closeEdit);
+  document.querySelector("#edit-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const task = findTask(editing);
+    if (!task) return;
+    const title = editTitle.value.trim();
+    if (!title) {
+      editTitle.value = "";
+      editTitle.reportValidity();
+      return;
+    }
+    const position = editPosition.valueAsNumber;
+    if (!Number.isInteger(position) || position < 1 || position > tasks.length) {
+      editPosition.reportValidity();
+      return;
+    }
+    if (title !== task.title || editEnergy.value !== task.energy || position !== tasks.indexOf(task) + 1) {
+      const updated = createTask(title, editEnergy.value, task.done, task.id);
+      remember("EDIT", task.id);
+      tasks = replaceTask(tasks, updated, position);
+      render();
+      speak("The queue has reviewed and accepted your amendment.");
+    }
+    closeEdit();
   });
 
   function speak(message) {
@@ -103,6 +171,7 @@
     const opinion = document.createElement("p");
     const meta = document.createElement("div");
     const badge = document.createElement("span");
+    const edit = document.createElement("button");
     const remove = document.createElement("button");
 
     toggle.type = "button";
@@ -111,15 +180,20 @@
     copy.className = "task-copy";
     copy.append(title, opinion);
     badge.className = "badge";
+    meta.className = "task-actions";
+    edit.type = "button";
+    edit.className = "task-edit";
+    edit.textContent = "edit";
+    edit.addEventListener("click", () => startEdit(id));
     remove.type = "button";
     remove.className = "task-remove";
     remove.textContent = "dismiss";
-    meta.append(badge, remove);
+    meta.append(badge, edit, remove);
 
     toggle.addEventListener("click", () => {
       const task = findTask(id);
       if (!task) return;
-      forgetUndo();
+      remember(task.done ? "REOPEN" : "COMPLETION", id);
       task.done = !task.done;
       speak(task.done ? task.completion : `Fine. ${task.opinion}`);
       render();
@@ -139,7 +213,7 @@
     });
 
     item.append(toggle, copy, meta);
-    return { item, toggle, title, opinion, badge, remove };
+    return { item, toggle, title, opinion, badge, edit, remove };
   }
 
   function updateTaskRow(row, task) {
@@ -149,6 +223,7 @@
     row.title.textContent = task.title;
     row.opinion.textContent = task.done ? task.completion : task.opinion;
     row.badge.textContent = `${task.energy.toUpperCase()} ENERGY`;
+    row.edit.setAttribute("aria-label", "Edit " + task.title);
     row.remove.setAttribute("aria-label", `Dismiss ${task.title}`);
   }
 
@@ -173,12 +248,14 @@
       if (occupant !== row.item) list.insertBefore(row.item, occupant || null);
     });
     updateMood();
+    document.querySelector("#empty").hidden = tasks.length !== 0;
+    showHistory();
   }
 
-  function createTask(title, taskEnergy, done = false) {
+  function createTask(title, taskEnergy, done = false, id = nextId++) {
     const seed = stableSeed(title);
     return {
-      id: nextId++,
+      id,
       title,
       energy: taskEnergy,
       done,
@@ -202,7 +279,7 @@
       input.reportValidity();
       return;
     }
-    forgetUndo();
+    remember("ADDITION", nextId);
     const task = createTask(title, energy.value);
     tasks.unshift(task);
     speak(`New arrival: ${task.opinion}`);
@@ -227,6 +304,10 @@
   });
 
   document.querySelector("#reset").addEventListener("click", () => {
+    if (sameList(tasks, samples)) {
+      speak("The sample chaos is already here.");
+      return;
+    }
     remember("RESET", tasks[0]?.id);
     restoreSamples();
   });

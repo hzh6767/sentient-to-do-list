@@ -40,13 +40,60 @@
     return open === 1 ? "task is" : "tasks are";
   }
 
-  // Tasks contain primitive values only. Keep a single previous state in
-  // memory so an accidental removal can be reversed, including its order.
+  // A task contains only primitive values. Snapshot the order and the next
+  // identifier together so a restored list can safely accept another task.
   function snapshot(tasks, nextId) {
     return { tasks: tasks.map(task => ({ ...task })), nextId };
   }
 
-  const core = { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot };
+  function sameList(left, right) {
+    return left.length === right.length && left.every((task, index) => {
+      const other = right[index];
+      return task.title === other.title && task.energy === other.energy && task.done === other.done;
+    });
+  }
+
+  function replaceTask(tasks, updated, position) {
+    const index = tasks.findIndex(task => task.id === updated.id);
+    if (index < 0) throw new Error("Task no longer exists");
+    if (!Number.isInteger(position) || position < 1 || position > tasks.length) {
+      throw new RangeError("Position outside the list");
+    }
+    const next = tasks.slice();
+    next.splice(index, 1);
+    next.splice(position - 1, 0, updated);
+    return next;
+  }
+
+  function createHistory(limit = 30) {
+    if (!Number.isInteger(limit) || limit < 1) throw new RangeError("Invalid history length");
+    const past = [];
+    const future = [];
+
+    function transfer(from, to, tasks, nextId) {
+      if (!from.length) return null;
+      const state = from.pop();
+      const { label, focusId } = state;
+      to.push({ ...snapshot(tasks, nextId), label, focusId });
+      return state;
+    }
+
+    return {
+      get undoLabel() { return past.at(-1)?.label; },
+      get redoLabel() { return future.at(-1)?.label; },
+      remember(label, tasks, nextId, focusId) {
+        past.push({ ...snapshot(tasks, nextId), label, focusId });
+        if (past.length > limit) past.shift();
+        future.length = 0;
+      },
+      undo(tasks, nextId) { return transfer(past, future, tasks, nextId); },
+      redo(tasks, nextId) { return transfer(future, past, tasks, nextId); }
+    };
+  }
+
+  const core = {
+    stableSeed, pick, openCount, moodFor, headlineLabel, snapshot, sameList, replaceTask, createHistory
+  };
   globalThis.SentientCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;
 })();

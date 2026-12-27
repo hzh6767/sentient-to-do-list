@@ -8,13 +8,20 @@ Open `index.html` directly in a modern browser. No build step, server, account, 
 
 ## Features
 
-- Add, complete, dismiss, and clear tasks
-- Undo the most recent dismissal, release of completed tasks or reset to samples. The next change to your tasks replaces this option. Pep talks leave it available.
+- Add, edit, move, complete, dismiss and clear tasks
+- Undo or redo up to 30 changes, including a full reset to samples
+- Edit a task’s title, energy or queue position while keeping its completion state and any unsent text in the composer
 - Deterministic task personalities based on the task text
 - Three energy settings with different dialogue styles
 - Dynamic list mood and local monologue
-- Keyboard-friendly controls: the task list is reconciled in place, so focus survives adding, completing, and dismissing tasks
-- No persistence by design—the list forgets everything on refresh
+- The focused control follows a task when you move it
+- All tasks and history live in the current tab and disappear on refresh
+
+## Edit and undo
+
+Choose **edit** on a task. Set its position to 1 to bring it to the front. **Save changes** updates the same task, even if another one has the same name. Choose **Cancel** or press Escape to keep it unchanged.
+
+Use **Undo** and **Redo** for individual steps. With focus outside the editor and text controls, Ctrl/Command + Z undoes a change. Ctrl/Command + Shift + Z or Ctrl + Y redoes it. A new change clears the redo list. Repeated resets, unchanged edits and pep talks keep your existing history.
 
 ## Layout
 
@@ -29,7 +36,7 @@ Open `index.html` directly in a modern browser. No build step, server, account, 
 npm test
 ```
 
-The tests need no install and no dependencies: they run on Node's built-in test runner against the pure logic in `core.js` (seed determinism, mood transitions, headline grammar).
+Node’s built-in test runner checks mood, order, editing and bounded history. To include the browser checks locally, set `CHROME_BIN` to the Chrome or Chromium executable. On GitHub's Linux runner the tests also exercise the real page in headless Chrome.
 
 ## License
 
