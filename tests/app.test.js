@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const { stableSeed, pick, openCount, moodFor, headlineLabel } = require(
+const { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot } = require(
   path.join(__dirname, "..", "core.js")
 );
 
@@ -92,4 +92,19 @@ test("headlineLabel switches to the singular at one remaining task", () => {
   assert.equal(headlineLabel(0), "tasks are");
   assert.equal(headlineLabel(1), "task is");
   assert.equal(headlineLabel(2), "tasks are");
+});
+
+test("a saved undo state preserves order, completion, and the next id after edits", () => {
+  const list = [
+    { id: 7, title: 'Coffee', done: true, energy: 'turbo' },
+    { id: 2, title: 'Coffee', done: false, energy: 'crumb' }
+  ];
+  const before = snapshot(list, 8);
+  list[1].done = true;
+  list.splice(0, 1);
+  assert.deepEqual(before.tasks.map(task => task.id), [7, 2]);
+  assert.equal(openCount(before.tasks), 1);
+  assert.equal(before.tasks[1].energy, 'crumb');
+  assert.equal(before.nextId, 8);
+  assert.deepEqual(snapshot([], 1), { tasks: [], nextId: 1 });
 });

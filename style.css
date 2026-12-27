@@ -53,7 +53,7 @@ h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(2.8rem, 7vw, 5.5re
 .task-remove { margin-top: 8px; border: 0; color: #736e64; background: none; font-family: ui-monospace, Consolas, monospace; font-size: .65rem; cursor: pointer; }
 .task-remove:hover { color: var(--red); }
 
-.board-actions { display: flex; gap: 12px; justify-content: flex-end; padding: 15px 24px 20px; border-top: 1px solid var(--line); }
+.board-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; padding: 15px 24px 20px; border-top: 1px solid var(--line); }
 .quiet { border: 0; padding: 5px; color: var(--blue); background: transparent; font-family: ui-monospace, Consolas, monospace; font-size: .68rem; font-weight: 800; cursor: pointer; }
 .quiet:hover { color: var(--red); }
 
@@ -78,3 +78,6 @@ footer button { border: 0; color: var(--red); background: transparent; cursor: p
   .board-actions { align-items: flex-end; flex-direction: column; }
   footer { gap: 12px; flex-direction: column; }
 }
+
+#undo { color: var(--green); text-decoration: underline; text-underline-offset: .22em; }
+#undo[hidden] { display: none; }

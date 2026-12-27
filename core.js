@@ -40,7 +40,13 @@
     return open === 1 ? "task is" : "tasks are";
   }
 
-  const core = { stableSeed, pick, openCount, moodFor, headlineLabel };
+  // Tasks contain primitive values only. Keep a single previous state in
+  // memory so an accidental removal can be reversed, including its order.
+  function snapshot(tasks, nextId) {
+    return { tasks: tasks.map(task => ({ ...task })), nextId };
+  }
+
+  const core = { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot };
   globalThis.SentientCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;
 })();

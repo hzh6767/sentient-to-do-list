@@ -9,6 +9,7 @@ Open `index.html` directly in a modern browser. No build step, server, account, 
 ## Features
 
 - Add, complete, dismiss, and clear tasks
+- Undo the most recent dismissal, release of completed tasks or reset to samples. The next change to your tasks replaces this option. Pep talks leave it available.
 - Deterministic task personalities based on the task text
 - Three energy settings with different dialogue styles
 - Dynamic list mood and local monologue

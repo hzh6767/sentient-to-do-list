@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { stableSeed, pick, openCount, moodFor, headlineLabel } = globalThis.SentientCore;
+  const { stableSeed, pick, openCount, moodFor, headlineLabel, snapshot } = globalThis.SentientCore;
 
   const samples = [
     { title: "Reply to the message from Tuesday", energy: "normal", done: false },
@@ -51,6 +51,30 @@
   let tasks = [];
   let nextId = 1;
   const rows = new Map();
+  const undo = document.querySelector("#undo");
+  let previous = null;
+
+  function remember(label, focusId) {
+    previous = { ...snapshot(tasks, nextId), focusId };
+    undo.textContent = `UNDO ${label}`;
+    undo.hidden = false;
+  }
+
+  function forgetUndo() {
+    previous = null;
+    undo.hidden = true;
+  }
+
+  undo.addEventListener("click", () => {
+    if (!previous) return;
+    const { focusId } = previous;
+    tasks = previous.tasks;
+    nextId = previous.nextId;
+    forgetUndo();
+    render();
+    speak("Order restored. We agree never to speak of this again.");
+    (rows.get(focusId)?.toggle || input).focus();
+  });
 
   function speak(message) {
     thought.textContent = `“${message}”`;
@@ -95,6 +119,7 @@
     toggle.addEventListener("click", () => {
       const task = findTask(id);
       if (!task) return;
+      forgetUndo();
       task.done = !task.done;
       speak(task.done ? task.completion : `Fine. ${task.opinion}`);
       render();
@@ -102,6 +127,7 @@
     remove.addEventListener("click", () => {
       const index = tasks.findIndex((candidate) => candidate.id === id);
       if (index === -1) return;
+      remember("DISMISSAL", id);
       const neighbour = tasks[index + 1] || tasks[index - 1] || null;
       const [leaving] = tasks.splice(index, 1);
       speak(`${leaving.title} has left the list to pursue other opportunities.`);
@@ -176,6 +202,7 @@
       input.reportValidity();
       return;
     }
+    forgetUndo();
     const task = createTask(title, energy.value);
     tasks.unshift(task);
     speak(`New arrival: ${task.opinion}`);
@@ -193,12 +220,16 @@
 
   document.querySelector("#clear-done").addEventListener("click", () => {
     const completed = tasks.filter((task) => task.done).length;
+    if (completed) remember("RELEASE", tasks.find(task => task.done).id);
     tasks = tasks.filter((task) => !task.done);
     speak(completed ? `${completed} completed ${completed === 1 ? "task has" : "tasks have"} ascended into archive mythology.` : "No completed tasks volunteered for release.");
     render();
   });
 
-  document.querySelector("#reset").addEventListener("click", restoreSamples);
+  document.querySelector("#reset").addEventListener("click", () => {
+    remember("RESET", tasks[0]?.id);
+    restoreSamples();
+  });
 
   restoreSamples();
 })();
